@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Trust Center • Fearless Rollout</title>
+<style>
+  :root{--bg:#0b0d12;--card:#121621;--ink:#eaf1ff;--muted:#9ab;--line:#2a3140;--ok:#1fe081;--warn:#ffd365;--bad:#ff6575;--fx:#ffffff22;--r:14px}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,Segoe UI,Arial}
+  .shell{max-width:860px;margin:24px auto;padding:16px}
+  .banner{display:flex;gap:12px;align-items:flex-start;background:linear-gradient(180deg,#162034,#0e1422);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:0 6px 20px var(--fx)}
+  .banner h1{margin:0 0 6px 0;font-size:18px}
+  .cta{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+  .btn{border:1px solid var(--line);background:#0f1422;color:var(--ink);border-radius:10px;padding:8px 12px;cursor:pointer}
+  .btn.primary{background:#0e1f15;border-color:#1b3b2b}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+  .card h3{margin:0 0 8px 0;font-size:16px}
+  .switch{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:10px 0}
+  .switch:first-of-type{border-top:none}
+  .pill{display:inline-block;border:1px solid var(--line);padding:4px 8px;border-radius:999px;font-size:12px;color:var(--muted)}
+  details{border-top:1px dashed var(--line);margin-top:8px;padding-top:8px;color:var(--muted)}
+  .toast{position:fixed;bottom:16px;right:16px;background:#0e1f15;border:1px solid #1b3b2b;color:#d7ffe9;padding:10px 12px;border-radius:10px;display:none}
+  .log{margin-top:12px;background:#0c0f18;border:1px solid var(--line);border-radius:var(--r);padding:10px;max-height:180px;overflow:auto;font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#bcd}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .mode{display:flex;gap:6px}
+  .mode input{accent-color:#1fe081}
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="banner" role="region" aria-label="AI Rollout Notice">
+    <div>
+      <h1>New AI assistance is arriving—on your terms.</h1>
+      <div class="row">
+        <span class="pill">Shadow Mode default</span>
+        <span class="pill">Human override</span>
+        <span class="pill">Export & Delete anytime</span>
+      </div>
+    </div>
+    <div class="cta">
+      <button class="btn" id="learn">Learn more</button>
+      <button class="btn primary" id="open">Open Trust Center</button>
+    </div>
+  </div>
+
+  <div class="cards" id="trustCenter" hidden>
+    <div class="card">
+      <h3>Operating Mode</h3>
+      <div class="mode" role="radiogroup" aria-label="AI Mode">
+        <label><input type="radio" name="mode" value="shadow" checked> Shadow</label>
+        <label><input type="radio" name="mode" value="suggest"> Suggest</label>
+        <label><input type="radio" name="mode" value="auto" disabled> Auto (limited)</label>
+      </div>
+      <details><summary>What these mean</summary>
+        <p><b>Shadow</b>: observes & explains, does not act. <b>Suggest</b>: proposes, you confirm. <b>Auto</b>: acts in low-risk areas; always undoable.</p>
+      </details>
+    </div>
+
+    <div class="card">
+      <h3>Data & Privacy</h3>
+      <div class="switch">
+        <span>Usage analytics (essential)</span>
+        <label><input type="checkbox" checked disabled> Required</label>
+      </div>
+      <div class="switch">
+        <span>Product improvement telemetry</span>
+        <label><input id="telemetry" type="checkbox"> Opt-in</label>
+      </div>
+      <div class="switch">
+        <span>Use my content to improve models</span>
+        <label><input id="modelshare" type="checkbox"> Opt-in</label>
+      </div>
+      <details><summary>Why this data</summary>
+        <p>Used to measure reliability, reduce errors, and prioritize fixes. Content sharing is optional and isolated.</p>
+      </details>
+    </div>
+
+    <div class="card">
+      <h3>Explainability</h3>
+      <div class="switch">
+        <span>Show “Why this suggestion”</span>
+        <label><input id="why" type="checkbox" checked> On</label>
+      </div>
+      <div class="switch">
+        <span>Show data sources & confidence</span>
+        <label><input id="evidence" type="checkbox" checked> On</label>
+      </div>
+      <details><summary>Example</summary>
+        <p>“Recommended because similar projects achieved +22% throughput with this step. Sources: internal docs A/B/C.”</p>
+      </details>
+    </div>
+
+    <div class="card">
+      <h3>My Data</h3>
+      <div class="row">
+        <button class="btn" id="export">Export</button>
+        <button class="btn" id="delete">Delete</button>
+        <button class="btn" id="audit">View Activity Log</button>
+      </div>
+      <details><summary>Retention</summary><p>Default 30 days, configurable per org policy.</p></details>
+    </div>
+  </div>
+
+  <div class="log" id="log" aria-live="polite"></div>
+</div>
+
+<div class="toast" id="toast" role="status">Saved</div>
+
+<script>
+  const state = {
+    mode: "shadow",
+    telemetry: false,
+    modelshare: false,
+    why: true,
+    evidence: true,
+    lastSaved: null
+  };
+  const el = (id)=>document.getElementById(id);
+  const log = (m)=>{ el('log').innerText += `[${new Date().toISOString()}] ${m}\n`; };
+  const save = ()=>{
+    state.lastSaved = Date.now();
+    localStorage.setItem("trust_prefs", JSON.stringify(state));
+    const t = el('toast'); t.style.display='block'; setTimeout(()=>t.style.display='none', 900);
+    log(`Preferences saved: ${JSON.stringify(state)}`);
+  };
+
+  el('open').onclick = ()=>{ el('trustCenter').hidden = false; log('Opened Trust Center'); };
+  el('learn').onclick = ()=>alert("This assistant is optional, transparent, and reversible. You control data and automation.");
+
+  document.querySelectorAll('input[name="mode"]').forEach(r=>{
+    r.addEventListener('change', (e)=>{ state.mode = e.target.value; save(); });
+  });
+  ['telemetry','modelshare','why','evidence'].forEach(k=>{
+    const node = el(k); if(node) node.addEventListener('change', ()=>{ state[k]=node.checked; save(); });
+  });
+  el('export').onclick = ()=>{ const blob = new Blob([localStorage.getItem('trust_prefs')||'{}'], {type:'application/json'});
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'trust_prefs.json' });
+    a.click(); log('Exported preferences');};
+  el('delete').onclick = ()=>{ if(confirm('Delete your preferences?')){ localStorage.removeItem('trust_prefs'); log('Deleted preferences'); }};
+  el('audit').onclick = ()=>alert("Activity Log: who/what/when. (Wire to backend audit events).");
+
+  // hydrate from storage
+  try{
+    const saved = JSON.parse(localStorage.getItem('trust_prefs')||'{}');
+    Object.assign(state, saved);
+    if(saved.mode){ document.querySelector(`input[name="mode"][value="${saved.mode}"]`).checked = true; }
+    ['telemetry','modelshare','why','evidence'].forEach(k=>{ if(saved[k]!==undefined) el(k).checked = !!saved[k]; });
+    if(Object.keys(saved).length){ el('trustCenter').hidden = false; log('Loaded saved preferences'); }
+  }catch(e){ /* no-op */ }
+</script>
+</body>
+</html>
